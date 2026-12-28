@@ -2,7 +2,7 @@
 
 Independent Home Assistant custom integration for Intertechno V1 (tri-state) and V3 (self-learning) 433 MHz switches, using a culfw/a-culfw gateway via raw TCP. No FHEM, MQTT or Homegear required.
 
-**Status: 0.1.2 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
+**Status: 0.1.3 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
 
 ## Install
 
@@ -16,7 +16,7 @@ Before setup, disconnect all other clients (including ha-maplecun and FHEM) from
 * Or choose Add manually. V1 accepts the ten-character tri-state code (standard FF/F0 commands). V3 accepts a decimal sender ID or 26 binary digits and a **zero-based** channel (0–15).
 * To pair a self-learning outlet to a new address, create the switch first, put the outlet into pairing mode according to its manual and turn the newly configured switch on. No automatic pairing/reset sequences are sent.
 
-Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending waits for the CUL firmware command echo, not proof of RF transmission or receipt. The gateway diagnostic sensor Last transmission exposes the command and response; a timeout or mismatch raises an error and does not change the assumed switch state. State is unknown after startup until a relevant command is sent or received.
+Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending waits for the CUL firmware command echo, not proof of RF transmission or receipt. The gateway diagnostic sensor Last transmission exposes the command and response; a timeout or mismatch raises an error and does not change the assumed switch state. The last known assumed state is restored after Home Assistant restarts or integration reloads using the Home Assistant restore-state mechanism, including when the CUL was unavailable before shutdown. A newly configured switch without a saved state remains unknown until a relevant command is sent or received. A fresh remote telegram during setup takes precedence over the stored state. Restoration itself sends no RF commands.
 
 The integration does not replay commands on reconnect. By default it transmits only explicit switch actions. The optional synchronization described below periodically retransmits known assumed states; the firmware retains control over its own transmission limits. Keep raw TCP ports within a trusted LAN; do not expose them to the Internet. This integration is not suitable for safety-critical loads.
 
@@ -24,7 +24,7 @@ The integration does not replay commands on reconnect. By default it transmits o
 
 Open the integration options and choose **Periodic synchronization**. It is disabled by default. Select on and off, off only, or on only; the default interval is 300 seconds (60–86400 seconds configurable). These settings apply to all switches on this gateway, both V1 and V3.
 
-Commands are spread over the interval (at least one second between background commands). Disconnected gateways and switches with unknown states are skipped; failed transmissions are not immediately retried. Received remote commands update the assumed state used for the next synchronization. A synchronization never confirms the physical outlet state or changes the assumed state. Manual operation directly at an outlet may be overridden, and unknown states after a restart or options reload are not retransmitted until first set or received.
+Commands are spread over the interval (at least one second between background commands). Disconnected gateways and switches with unknown states are skipped; failed transmissions are not immediately retried. Received remote commands update the assumed state used for the next synchronization. A synchronization never confirms the physical outlet state or changes the assumed state. Manual operation directly at an outlet may be overridden. Restored known states participate in the first scheduled synchronization; there is no immediate transmission on startup. If Home Assistant loses power abruptly, restoration may use the last saved snapshot rather than the very last command. After upgrading from a version that did not restore states, a switch may need to be operated once to establish a known state.
 
 ## Scope
 

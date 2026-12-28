@@ -51,6 +51,11 @@ class Hub:
                         self.rssi[known] = frame.rssi
         self.notify()
 
+    def restore_state(self, key: str, on: bool | None):
+        """Restore only a known state, never overwrite a fresh RF command."""
+        if key in self.devices and isinstance(on, bool):
+            self.states.setdefault(key, on)
+
     async def send(self, key: str, on: bool):
         async with self._send_lock:
             await self.client.send(Address.from_key(key), on)

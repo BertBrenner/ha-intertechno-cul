@@ -91,6 +91,24 @@ class SyncTest(unittest.IsolatedAsyncioTestCase):
     async def asyncTearDown(self):
         await self.hub.stop_sync()
 
+    async def test_restored_known_states_are_synchronized(self):
+        self.hub.restore_state(self.a.key, True)
+        self.hub.restore_state(self.b.key, False)
+        self.hub.client.send.assert_not_awaited()
+        await self.hub._sync_device(self.a.key, "both")
+        await self.hub._sync_device(self.b.key, "both")
+        self.assertEqual(self.hub.client.send.await_count, 2)
+        self.assertEqual(self.hub.client.send.await_args_list[0].args, (self.a, True))
+        self.assertEqual(self.hub.client.send.await_args_list[1].args, (self.b, False))
+
+    async def test_restore_does_not_replace_live_state_or_invent_state(self):
+        self.hub.receive(parse_frame(v3_wire(123, False, 1)))
+        self.hub.restore_state(self.a.key, True)
+        self.hub.restore_state(self.b.key, None)
+        self.hub.restore_state(self.b.key, "on")
+        self.hub.restore_state("removed", True)
+        self.assertEqual(self.hub.states, {self.a.key: False})
+
     async def test_skip_unknown_and_disconnected(self):
         await self.hub._sync_device(self.a.key, "both")
         self.hub.states[self.a.key] = True
