@@ -2,7 +2,7 @@
 
 Independent Home Assistant custom integration for Intertechno V1 (tri-state) and V3 (self-learning) 433 MHz switches, using a culfw/a-culfw gateway via raw TCP. No FHEM, MQTT or Homegear required.
 
-**Status: 0.1.1 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
+**Status: 0.1.2 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
 
 ## Install
 
@@ -18,7 +18,13 @@ Before setup, disconnect all other clients (including ha-maplecun and FHEM) from
 
 Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending waits for the CUL firmware command echo, not proof of RF transmission or receipt. The gateway diagnostic sensor Last transmission exposes the command and response; a timeout or mismatch raises an error and does not change the assumed switch state. State is unknown after startup until a relevant command is sent or received.
 
-The integration does not replay commands on reconnect, transmits only explicit switch actions, and honors the firmware's transmission limits. Keep raw TCP ports within a trusted LAN; do not expose them to the Internet. This integration is not suitable for safety-critical loads.
+The integration does not replay commands on reconnect. By default it transmits only explicit switch actions. The optional synchronization described below periodically retransmits known assumed states; the firmware retains control over its own transmission limits. Keep raw TCP ports within a trusted LAN; do not expose them to the Internet. This integration is not suitable for safety-critical loads.
+
+## Periodic synchronization
+
+Open the integration options and choose **Periodic synchronization**. It is disabled by default. Select on and off, off only, or on only; the default interval is 300 seconds (60–86400 seconds configurable). These settings apply to all switches on this gateway, both V1 and V3.
+
+Commands are spread over the interval (at least one second between background commands). Disconnected gateways and switches with unknown states are skipped; failed transmissions are not immediately retried. Received remote commands update the assumed state used for the next synchronization. A synchronization never confirms the physical outlet state or changes the assumed state. Manual operation directly at an outlet may be overridden, and unknown states after a restart or options reload are not retransmitted until first set or received.
 
 ## Scope
 

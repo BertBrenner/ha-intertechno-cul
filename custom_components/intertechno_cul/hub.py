@@ -1,8 +1,12 @@
 """Gateway state and bounded opt-in discovery."""
+import asyncio
+import logging
 from collections import OrderedDict
 from collections.abc import Callable
 from .client import CulClient
 from .protocol import Address, Frame
+
+_LOGGER = logging.getLogger(__name__)
 
 
 class Hub:
@@ -14,6 +18,8 @@ class Hub:
         self.listeners: set[Callable[[], None]] = set()
         self.client = CulClient(host, port, self.receive, self.notify)
         self.received = 0
+        self._send_lock = asyncio.Lock()
+        self._sync_task: asyncio.Task | None = None
 
     def subscribe(self, callback):
         self.listeners.add(callback)
@@ -46,6 +52,48 @@ class Hub:
         self.notify()
 
     async def send(self, key: str, on: bool):
-        await self.client.send(Address.from_key(key), on)
-        self.states[key] = on
-        self.notify()
+        async with self._send_lock:
+            await self.client.send(Address.from_key(key), on)
+            self.states[key] = on
+            self.notify()
+
+    async def _sync_device(self, key: str, mode: str):
+        """Resend the current assumed state without claiming RF confirmation."""
+        async with self._send_lock:
+            if not self.client.connected:
+                return
+            on = self.states.get(key)
+            if on is None or mode == "disabled":
+                return
+            if (mode == "off" and on) or (mode == "on" and not on):
+                return
+            try:
+                await self.client.send(Address.from_key(key), on)
+            except (OSError, TimeoutError) as err:
+                # The firmware's limit or connection error is not retried immediately.
+                _LOGGER.debug("Periodic sync failed for %s: %s", key, err)
+
+    async def _run_sync(self, mode: str, interval: int):
+        """Spread commands over the whole interval; never send a catch-up burst."""
+        keys = tuple(self.devices)
+        spacing = max(1.0, interval / len(keys))
+        await asyncio.sleep(interval)
+        while True:
+            for key in keys:
+                await self._sync_device(key, mode)
+                await asyncio.sleep(spacing)
+
+    def start_sync(self, mode: str, interval: int):
+        if mode in ("both", "off", "on") and self.devices and self._sync_task is None:
+            self._sync_task = asyncio.create_task(
+                self._run_sync(mode, interval), name="intertechno_cul_sync"
+            )
+
+    async def stop_sync(self):
+        if self._sync_task is not None:
+            task, self._sync_task = self._sync_task, None
+            task.cancel()
+            try:
+                await task
+            except asyncio.CancelledError:
+                pass

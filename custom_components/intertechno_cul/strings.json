@@ -25,7 +25,8 @@
         "menu_options": {
           "manual": "Add manually",
           "discover": "Adopt detected device",
-          "remove": "Remove device"
+          "remove": "Remove device",
+          "sync": "Periodic synchronization"
         }
       },
       "manual": {
@@ -49,6 +50,14 @@
         "title": "Remove a switch",
         "data": {
           "device": "Device"
+        }
+      },
+      "sync": {
+        "title": "Periodic synchronization",
+        "description": "Applies to all switches on this CUL. Known assumed states are retransmitted, which may override manual operation directly at the outlet.",
+        "data": {
+          "sync_mode": "States to synchronize",
+          "sync_interval": "Interval in seconds (60–86400)"
         }
       }
     },
@@ -75,6 +84,16 @@
       },
       "last_transmission": {
         "name": "Last transmission"
+      }
+    }
+  },
+  "selector": {
+    "sync_mode": {
+      "options": {
+        "disabled": "Disabled",
+        "both": "On and off",
+        "off": "Off only",
+        "on": "On only"
       }
     }
   }

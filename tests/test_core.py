@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 package = types.ModuleType("intertechno_test")
 package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components/intertechno_cul")]
@@ -78,6 +78,94 @@ class ProtocolTest(unittest.TestCase):
         for i in range(300):
             hub.receive(parse_frame(v3_wire(1000+i, True)))
         self.assertEqual(len(hub.discovered), 250)
+
+
+class SyncTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.a = Address("v3", f"{123:026b}", 1)
+        self.b = Address("v1", "00000FFFF0")
+        self.hub = Hub("localhost", 2323, {self.a.key: "A", self.b.key: "B"})
+        self.hub.client.connected = True
+        self.hub.client.send = AsyncMock()
+
+    async def asyncTearDown(self):
+        await self.hub.stop_sync()
+
+    async def test_skip_unknown_and_disconnected(self):
+        await self.hub._sync_device(self.a.key, "both")
+        self.hub.states[self.a.key] = True
+        self.hub.client.connected = False
+        await self.hub._sync_device(self.a.key, "both")
+        self.hub.client.send.assert_not_awaited()
+
+    async def test_sync_both_protocols_and_filter_modes(self):
+        self.hub.states = {self.a.key: True, self.b.key: False}
+        await self.hub._sync_device(self.a.key, "off")
+        await self.hub._sync_device(self.b.key, "on")
+        self.hub.client.send.assert_not_awaited()
+        await self.hub._sync_device(self.a.key, "on")
+        self.hub.client.send.assert_awaited_once_with(self.a, True)
+        await self.hub._sync_device(self.b.key, "both")
+        self.assertEqual(self.hub.client.send.await_count, 2)
+        self.hub.client.send.assert_awaited_with(self.b, False)
+
+    async def test_sync_uses_latest_remote_state(self):
+        self.hub.states[self.a.key] = True
+        self.hub.receive(parse_frame(v3_wire(123, False, 1)))
+        await self.hub._sync_device(self.a.key, "both")
+        self.hub.client.send.assert_awaited_once_with(self.a, False)
+
+    async def test_sync_does_not_overwrite_remote_during_transmission(self):
+        self.hub.states[self.a.key] = True
+        async def receive_during_send(*args):
+            self.hub.receive(parse_frame(v3_wire(123, False, 1)))
+        self.hub.client.send.side_effect = receive_during_send
+        await self.hub._sync_device(self.a.key, "both")
+        self.assertFalse(self.hub.states[self.a.key])
+
+    async def test_failure_is_not_retried_or_state_changed(self):
+        self.hub.states[self.a.key] = True
+        self.hub.client.send.side_effect = ConnectionError("LOVF")
+        await self.hub._sync_device(self.a.key, "both")
+        self.hub.client.send.assert_awaited_once_with(self.a, True)
+        self.assertTrue(self.hub.states[self.a.key])
+
+    async def test_explicit_command_serialized_with_sync(self):
+        self.hub.states[self.a.key] = True
+        await self.hub._send_lock.acquire()
+        try:
+            manual = asyncio.create_task(self.hub.send(self.a.key, False))
+            await asyncio.sleep(0)
+            sync = asyncio.create_task(self.hub._sync_device(self.a.key, "both"))
+            await asyncio.sleep(0)
+        finally:
+            self.hub._send_lock.release()
+        await asyncio.gather(manual, sync)
+        self.assertEqual(self.hub.client.send.await_count, 2)
+        for call in self.hub.client.send.await_args_list:
+            self.assertEqual(call.args, (self.a, False))
+
+    async def test_loop_spreads_commands_and_stops(self):
+        self.hub.states = {self.a.key: True, self.b.key: False}
+        sleeps = []
+        blocked = asyncio.Event()
+        async def fake_sleep(seconds):
+            sleeps.append(seconds)
+            if len(sleeps) >= 3:
+                await blocked.wait()
+        with patch("intertechno_test.hub.asyncio.sleep", side_effect=fake_sleep):
+            self.hub.start_sync("disabled", 300)
+            self.assertIsNone(self.hub._sync_task)
+            self.hub.start_sync("both", 300)
+            # Yield without the patched asyncio.sleep.
+            for _ in range(3):
+                future = asyncio.get_running_loop().create_future()
+                asyncio.get_running_loop().call_soon(future.set_result, None)
+                await future
+            self.assertEqual(sleeps, [300, 150.0, 150.0])
+            self.assertEqual(self.hub.client.send.await_count, 2)
+            await self.hub.stop_sync()
+            self.assertIsNone(self.hub._sync_task)
 
 
 class TcpTest(unittest.IsolatedAsyncioTestCase):

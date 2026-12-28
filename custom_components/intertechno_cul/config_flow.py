@@ -4,9 +4,13 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST, CONF_NAME, CONF_PORT
 from homeassistant.core import callback
+from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig, SelectSelectorMode
 
 from .client import probe
-from .const import CONF_DEVICES, DEFAULT_PORT, DOMAIN
+from .const import (
+    CONF_DEVICES, CONF_SYNC_INTERVAL, CONF_SYNC_MODE, DEFAULT_PORT,
+    DEFAULT_SYNC_INTERVAL, DEFAULT_SYNC_MODE, DOMAIN, SYNC_MODES,
+)
 from .protocol import Address
 
 
@@ -47,7 +51,26 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class DeviceOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["manual", "discover", "remove"])
+        return self.async_show_menu(step_id="init", menu_options=["manual", "discover", "remove", "sync"])
+
+    async def async_step_sync(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data={
+                **self.config_entry.options,
+                CONF_SYNC_MODE: user_input[CONF_SYNC_MODE],
+                CONF_SYNC_INTERVAL: user_input[CONF_SYNC_INTERVAL],
+            })
+        return self.async_show_form(
+            step_id="sync",
+            data_schema=vol.Schema({
+                vol.Required(CONF_SYNC_MODE, default=self.config_entry.options.get(
+                    CONF_SYNC_MODE, DEFAULT_SYNC_MODE)): SelectSelector(SelectSelectorConfig(
+                        options=list(SYNC_MODES), translation_key="sync_mode",
+                        mode=SelectSelectorMode.DROPDOWN)),
+                vol.Required(CONF_SYNC_INTERVAL, default=self.config_entry.options.get(
+                    CONF_SYNC_INTERVAL, DEFAULT_SYNC_INTERVAL)):
+                    vol.All(vol.Coerce(int), vol.Range(min=60, max=86400)),
+            }))
 
     def _devices(self):
         return dict(self.config_entry.options.get(CONF_DEVICES, {}))

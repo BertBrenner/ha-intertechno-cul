@@ -25,7 +25,8 @@
         "menu_options": {
           "manual": "Manuell hinzufügen",
           "discover": "Erkanntes Gerät übernehmen",
-          "remove": "Gerät entfernen"
+          "remove": "Gerät entfernen",
+          "sync": "Zyklische Synchronisierung"
         }
       },
       "manual": {
@@ -49,6 +50,14 @@
         "title": "Schalter entfernen",
         "data": {
           "device": "Gerät"
+        }
+      },
+      "sync": {
+        "title": "Zyklische Synchronisierung",
+        "description": "Gilt für alle Steckdosen an diesem CUL. Bekannte Sollzustände werden erneut gesendet. Eine manuelle Bedienung direkt an der Steckdose kann dadurch überschrieben werden.",
+        "data": {
+          "sync_mode": "Zu synchronisierende Zustände",
+          "sync_interval": "Intervall in Sekunden (60–86400)"
         }
       }
     },
@@ -75,6 +84,16 @@
       },
       "last_transmission": {
         "name": "Letzte Übertragung"
+      }
+    }
+  },
+  "selector": {
+    "sync_mode": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "both": "EIN und AUS",
+        "off": "Nur AUS",
+        "on": "Nur EIN"
       }
     }
   }
