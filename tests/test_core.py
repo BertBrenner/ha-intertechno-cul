@@ -1,0 +1,138 @@
+"""Standard-library tests; the pure core is tested without importing HA."""
+import asyncio
+from pathlib import Path
+import sys
+import types
+import unittest
+
+package = types.ModuleType("intertechno_test")
+package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components/intertechno_cul")]
+sys.modules[package.__name__] = package
+
+from intertechno_test.protocol import Address, parse_frame
+from intertechno_test.client import CulClient, probe
+from intertechno_test.hub import Hub
+
+
+def v3_wire(address, on, channel=0, group=0, rssi="17"):
+    binary = f"{address:026b}{group}{int(on)}{channel:04b}"
+    pairs = "".join("10" if bit == "1" else "01" for bit in binary)
+    return f"i{int(pairs, 2):016X}{rssi}"
+
+
+class ProtocolTest(unittest.TestCase):
+    def test_v1(self):
+        frame = parse_frame("i00001517")
+        self.assertEqual(frame.address.code, "000000000F")
+        self.assertTrue(frame.on)
+        self.assertEqual(frame.address.command(False), "is000000000FF0")
+        self.assertFalse(parse_frame("i00001417").on)
+
+    def test_v3(self):
+        addr = 12345678
+        on = parse_frame(v3_wire(addr, True, 3))
+        off = parse_frame(v3_wire(addr, False, 3, rssi="16"))
+        self.assertEqual(on.address, off.address)
+        self.assertEqual(on.address.code, f"{addr:026b}")
+        self.assertEqual(on.address.channel, 3)
+        self.assertTrue(on.on)
+        self.assertFalse(off.on)
+        self.assertEqual(on.rssi, -62.5)
+        self.assertEqual(off.rssi, -63)
+        self.assertEqual(on.address.command(True), f"is{addr:026b}010011")
+
+    def test_group(self):
+        self.assertTrue(parse_frame(v3_wire(10, False, group=1)).group)
+
+    def test_invalid(self):
+        for line in ("omD2AB1B", "V 1.26", "i0000", "iAAAAAAAA17",
+                     "i00003017", "iZZZZZZ17", "i000000000000000017", "is000000000FFF"):
+            with self.subTest(line=line):
+                self.assertIsNone(parse_frame(line))
+
+    def test_explicit_no_rssi(self):
+        line = v3_wire(123, True)
+        self.assertIsNone(parse_frame(line[:-2]))
+        self.assertIsNone(parse_frame(line[:-2], has_rssi=False).rssi)
+
+    def test_address_validation(self):
+        for args in (("v1", "INVALID"), ("v3", "0" * 25), ("v3", "0" * 26, 16)):
+            with self.assertRaises(ValueError):
+                Address(*args)
+
+    def test_negative_rssi(self):
+        self.assertEqual(parse_frame(v3_wire(123, True, rssi="FE")).rssi, -75)
+
+    def test_hub_discovery_and_group(self):
+        a = Address("v3", f"{123:026b}", 1)
+        b = Address("v3", f"{123:026b}", 2)
+        hub = Hub("localhost", 2323, {a.key: "A", b.key: "B"})
+        hub.receive(parse_frame(v3_wire(123, True, 1)))
+        self.assertTrue(hub.states[a.key])
+        self.assertNotIn(b.key, hub.states)
+        hub.receive(parse_frame(v3_wire(123, False, group=1)))
+        self.assertEqual(hub.states, {a.key: False, b.key: False})
+        hub.receive(parse_frame(v3_wire(124, True)))
+        self.assertEqual(len(hub.discovered), 1)
+        for i in range(300):
+            hub.receive(parse_frame(v3_wire(1000+i, True)))
+        self.assertEqual(len(hub.discovered), 250)
+
+
+class TcpTest(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.commands = []
+        self.connections = []
+        self.tasks = set()
+        self.frames = []
+        self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
+        self.port = self.server.sockets[0].getsockname()[1]
+        self.client = CulClient("127.0.0.1", self.port, self.frames.append, lambda: None)
+
+    async def handle(self, reader, writer):
+        task = asyncio.current_task()
+        self.tasks.add(task)
+        self.connections.append(writer)
+        try:
+            while line := await reader.readline():
+                self.commands.append(line.decode().strip())
+                if line.strip() == b"V":
+                    writer.write(b"V 1.26.08 a-culfw simulated\r\n")
+                if line.strip() == b"X21":
+                    writer.write(v3_wire(42, True).encode() + b"\r\n")
+                await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+            self.tasks.discard(task)
+
+    async def asyncTearDown(self):
+        await self.client.stop()
+        for writer in self.connections:
+            writer.close()
+        if self.tasks:
+            await asyncio.gather(*list(self.tasks), return_exceptions=True)
+        self.server.close()
+        await self.server.wait_closed()
+
+    async def wait_until(self, predicate):
+        async with asyncio.timeout(5):
+            while not predicate():
+                await asyncio.sleep(.01)
+
+    async def test_probe(self):
+        self.assertIn("simulated", await probe("127.0.0.1", self.port))
+
+    async def test_send_receive_and_reconnect(self):
+        await self.client.start()
+        await self.wait_until(lambda: bool(self.frames))
+        target = self.frames[0].address
+        await self.client.send(target, False)
+        await self.wait_until(lambda: target.command(False) in self.commands)
+        self.connections[-1].close()
+        await self.wait_until(lambda: not self.client.connected)
+        await self.wait_until(lambda: self.client.connected)
+        self.assertEqual(self.commands.count(target.command(False)), 1)
+        await self.client.stop()
+        with self.assertRaises(ConnectionError):
+            await self.client.send(target, True)

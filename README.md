@@ -1,0 +1,37 @@
+# Intertechno via CUL
+
+Independent Home Assistant custom integration for Intertechno V1 (tri-state) and V3 (self-learning) 433 MHz switches, using a culfw/a-culfw gateway via raw TCP. No FHEM, MQTT or Homegear required.
+
+**Status: 0.1.0 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
+
+## Install
+
+In HACS add this repository as a custom repository of type Integration, install Intertechno via CUL and restart Home Assistant. Alternatively copy `custom_components/intertechno_cul` into `/config/custom_components/` and restart HA.
+
+Before setup, disconnect all other clients (including ha-maplecun and FHEM) from the CUL. Configure ser2net in raw TCP mode. Add Intertechno via CUL via Settings > Devices & services, supply the gateway host and TCP port. The integration checks the firmware response and sets receive mode X21.
+
+## Add a switch
+
+* Press the existing remote, then open the integration's options and choose Adopt detected device. Only adopt your own devices.
+* Or choose Add manually. V1 accepts the ten-character tri-state code (standard FF/F0 commands). V3 accepts a decimal sender ID or 26 binary digits and a **zero-based** channel (0–15).
+* To pair a self-learning outlet to a new address, create the switch first, put the outlet into pairing mode according to its manual and turn the newly configured switch on. No automatic pairing/reset sequences are sent.
+
+Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending considers only the successful TCP write, not proof of RF transmission or receipt. State is unknown after startup until a relevant command is sent or received.
+
+The integration does not replay commands on reconnect, transmits only explicit switch actions, and honors the firmware's transmission limits. Keep raw TCP ports within a trusted LAN; do not expose them to the Internet. This integration is not suitable for safety-critical loads.
+
+## Scope
+
+Supports one radio per TCP endpoint, multiple independent gateway entries, standard V1/V3 switch messages with RSSI, discovery, manual add/remove, and gateway diagnostics. USB, stackable prefixes, dimmers, custom V1 command suffixes and other RF protocols are not implemented. Discovered devices are kept in memory and require explicit approval; after adoption the entry reloads, so press the other remotes again if needed.
+
+## Development
+
+Python 3.12+; no runtime library dependencies beyond Home Assistant.
+
+```sh
+python -m unittest discover -s tests -v
+```
+
+Wire protocol references: [Intertechno code calculation](https://wiki.fhem.de/wiki/Intertechno_Code_Berechnung) and [culfw command reference](https://github.com/heliflieger/a-culfw/blob/master/culfw/docs/commandref.html). Independently implemented; no source code from ha-maplecun was reused.
+
+MIT license.

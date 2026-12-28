@@ -1,0 +1,24 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to a CUL",
+        "description": "Use a raw TCP connection (ser2net or a single-module CUN). Stop any other client before connecting.",
+        "data": {"host": "Host or IP address", "port": "TCP port"}
+      }
+    },
+    "error": {"cannot_connect": "Could not read the CUL firmware version.", "invalid_host": "Enter a host name or IP address."},
+    "abort": {"already_configured": "This gateway is already configured."}
+  },
+  "options": {
+    "step": {
+      "init": {"title": "Intertechno devices", "menu_options": {"manual": "Add manually", "discover": "Adopt detected device", "remove": "Remove device"}},
+      "manual": {"title": "Add a switch", "description": "V1: ten tri-state characters (0, 1, F). V3: decimal transmitter ID or 26 binary digits, channel 0–15. Channel is ignored for V1.", "data": {"name": "Name", "protocol": "Protocol", "address": "Address", "channel": "Channel (zero-based)"}},
+      "discover": {"title": "Adopt a detected switch", "data": {"device": "Device", "name": "Name"}},
+      "remove": {"title": "Remove a switch", "data": {"device": "Device"}}
+    },
+    "error": {"invalid_device": "Invalid name, address or channel.", "already_added": "This device is already configured."},
+    "abort": {"no_devices": "No new switches detected. Press a remote button and open the options again.", "no_configured_devices": "No configured switches.", "invalid_device": "Invalid device."}
+  },
+  "entity": {"sensor": {"firmware": {"name": "Firmware"}, "received": {"name": "Received switch telegrams"}, "discovered": {"name": "Detected devices"}}}
+}

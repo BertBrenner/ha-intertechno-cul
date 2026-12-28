@@ -1,0 +1,12 @@
+{
+  "domain": "intertechno_cul",
+  "name": "Intertechno via CUL",
+  "codeowners": ["@BertBrenner"],
+  "config_flow": true,
+  "documentation": "https://github.com/BertBrenner/ha-intertechno-cul",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/BertBrenner/ha-intertechno-cul/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
