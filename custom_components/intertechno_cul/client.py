@@ -7,6 +7,7 @@ import socket
 from .protocol import Address, Frame, parse_frame
 
 _LOGGER = logging.getLogger(__name__)
+TX_TIMEOUT = 5
 
 
 async def identify(reader, writer) -> str:
@@ -45,6 +46,10 @@ class CulClient:
         self._writer: asyncio.StreamWriter | None = None
         self._task: asyncio.Task | None = None
         self._lock = asyncio.Lock()
+        self._pending: tuple[str, asyncio.Future[str]] | None = None
+        self.last_tx_command: str | None = None
+        self.last_tx_response: str | None = None
+        self.last_tx_result: str | None = None
 
     async def _connect(self):
         reader, writer = await asyncio.wait_for(
@@ -67,6 +72,10 @@ class CulClient:
     async def _disconnect(self):
         writer, self._writer = self._writer, None
         self.connected = False
+        if self._pending is not None:
+            _, future = self._pending
+            if not future.done():
+                future.set_exception(ConnectionError("CUL disconnected during transmission"))
         self.on_status()
         if writer is not None:
             writer.close()
@@ -90,7 +99,26 @@ class CulClient:
                         reader = await self._connect()
                     delay = 1
                     while line := await reader.readline():
-                        frame = parse_frame(line.decode("ascii", errors="replace").strip())
+                        value = line.decode("ascii", errors="replace").strip()
+                        if self._pending is not None:
+                            expected, future = self._pending
+                            # The firmware echoes is<data> when its send routine returns.
+                            # RF telegrams (i<hex>) can arrive between command and response.
+                            if not future.done() and (
+                                value.startswith("is") or
+                                value.startswith(("LOVF", "EOB")) or
+                                "unknown" in value.lower()
+                            ):
+                                self.last_tx_response = value
+                                _LOGGER.debug("CUL TX response: %s", value)
+                                if value == expected:
+                                    future.set_result(value)
+                                else:
+                                    future.set_exception(ConnectionError(
+                                        f"CUL rejected or returned a different command: {value}"
+                                    ))
+                                continue
+                        frame = parse_frame(value)
                         if frame is not None:
                             self.on_frame(frame)
                     raise ConnectionError("CUL disconnected")
@@ -108,12 +136,40 @@ class CulClient:
             writer = self._writer
             if not self.connected or writer is None or writer.is_closing():
                 raise ConnectionError("CUL is not connected")
+            command = address.command(on)
+            future = asyncio.get_running_loop().create_future()
+            self._pending = (command, future)
+            self.last_tx_command = command
+            self.last_tx_response = None
+            self.last_tx_result = "pending"
+            self.on_status()
+            _LOGGER.debug("CUL TX: %s", command)
             try:
-                writer.write((address.command(on) + "\n").encode("ascii"))
-                await asyncio.wait_for(writer.drain(), 5)
-            except (OSError, TimeoutError):
+                writer.write((command + "\n").encode("ascii"))
+                await asyncio.wait_for(writer.drain(), TX_TIMEOUT)
+                await asyncio.wait_for(future, TX_TIMEOUT)
+                self.last_tx_result = "echo_received"
+            except TimeoutError:
+                self.last_tx_result = "timeout"
+                _LOGGER.warning("CUL did not echo the send command within %s seconds", TX_TIMEOUT)
+                writer.close()  # Avoid confusing a late echo with the next command.
+                raise
+            except OSError as err:
+                self.last_tx_result = "error"
+                _LOGGER.warning("CUL transmission failed: %s", err)
                 writer.close()
                 raise
+            except asyncio.CancelledError:
+                self.last_tx_result = "cancelled"
+                writer.close()
+                raise
+            finally:
+                self._pending = None
+                if not future.done():
+                    future.cancel()
+                elif not future.cancelled():
+                    future.exception()  # Retrieve an error even if drain failed first.
+                self.on_status()
 
     async def stop(self):
         if self._task is not None:

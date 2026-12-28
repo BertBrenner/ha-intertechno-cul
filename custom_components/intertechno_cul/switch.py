@@ -47,7 +47,7 @@ class IntertechnoSwitch(SwitchEntity):
         try:
             await self.hub.send(self.key, on)
         except (OSError, TimeoutError) as err:
-            raise HomeAssistantError("Could not send Intertechno command") from err
+            raise HomeAssistantError(f"Could not confirm Intertechno send command: {err}") from err
 
     async def async_turn_on(self, **kwargs):
         await self._send(True)

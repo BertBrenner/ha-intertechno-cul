@@ -2,7 +2,7 @@
 
 Independent Home Assistant custom integration for Intertechno V1 (tri-state) and V3 (self-learning) 433 MHz switches, using a culfw/a-culfw gateway via raw TCP. No FHEM, MQTT or Homegear required.
 
-**Status: 0.1.0 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
+**Status: 0.1.1 experimental.** Protocol and simulated TCP tests are included; not yet validated on real Home Assistant hardware.
 
 ## Install
 
@@ -16,7 +16,7 @@ Before setup, disconnect all other clients (including ha-maplecun and FHEM) from
 * Or choose Add manually. V1 accepts the ten-character tri-state code (standard FF/F0 commands). V3 accepts a decimal sender ID or 26 binary digits and a **zero-based** channel (0–15).
 * To pair a self-learning outlet to a new address, create the switch first, put the outlet into pairing mode according to its manual and turn the newly configured switch on. No automatic pairing/reset sequences are sent.
 
-Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending considers only the successful TCP write, not proof of RF transmission or receipt. State is unknown after startup until a relevant command is sent or received.
+Switch state is assumed, not confirmed by the outlet. Received remote telegrams update it; sending waits for the CUL firmware command echo, not proof of RF transmission or receipt. The gateway diagnostic sensor Last transmission exposes the command and response; a timeout or mismatch raises an error and does not change the assumed switch state. State is unknown after startup until a relevant command is sent or received.
 
 The integration does not replay commands on reconnect, transmits only explicit switch actions, and honors the firmware's transmission limits. Keep raw TCP ports within a trusted LAN; do not expose them to the Internet. This integration is not suitable for safety-critical loads.
 

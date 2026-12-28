@@ -4,6 +4,7 @@ from pathlib import Path
 import sys
 import types
 import unittest
+from unittest.mock import patch
 
 package = types.ModuleType("intertechno_test")
 package.__path__ = [str(Path(__file__).resolve().parents[1] / "custom_components/intertechno_cul")]
@@ -85,6 +86,8 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
         self.connections = []
         self.tasks = set()
         self.frames = []
+        self.echo = True
+        self.reject = False
         self.server = await asyncio.start_server(self.handle, "127.0.0.1", 0)
         self.port = self.server.sockets[0].getsockname()[1]
         self.client = CulClient("127.0.0.1", self.port, self.frames.append, lambda: None)
@@ -100,6 +103,8 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
                     writer.write(b"V 1.26.08 a-culfw simulated\r\n")
                 if line.strip() == b"X21":
                     writer.write(v3_wire(42, True).encode() + b"\r\n")
+                if line.startswith(b"is") and self.echo:
+                    writer.write(b"LOVF\r\n" if self.reject else line.strip() + b"\r\n")
                 await writer.drain()
         finally:
             writer.close()
@@ -128,6 +133,8 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
         await self.wait_until(lambda: bool(self.frames))
         target = self.frames[0].address
         await self.client.send(target, False)
+        self.assertEqual(self.client.last_tx_result, "echo_received")
+        self.assertEqual(self.client.last_tx_response, target.command(False))
         await self.wait_until(lambda: target.command(False) in self.commands)
         self.connections[-1].close()
         await self.wait_until(lambda: not self.client.connected)
@@ -136,3 +143,23 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
         await self.client.stop()
         with self.assertRaises(ConnectionError):
             await self.client.send(target, True)
+
+
+    async def test_send_timeout_does_not_confirm(self):
+        self.echo = False
+        await self.client.start()
+        await self.wait_until(lambda: bool(self.frames))
+        with patch("intertechno_test.client.TX_TIMEOUT", .1):
+            with self.assertRaises(TimeoutError):
+                await self.client.send(self.frames[0].address, True)
+        self.assertEqual(self.client.last_tx_result, "timeout")
+        self.assertIsNone(self.client.last_tx_response)
+
+    async def test_send_rejected(self):
+        self.reject = True
+        await self.client.start()
+        await self.wait_until(lambda: bool(self.frames))
+        with self.assertRaises(ConnectionError):
+            await self.client.send(self.frames[0].address, True)
+        self.assertEqual(self.client.last_tx_result, "error")
+        self.assertEqual(self.client.last_tx_response, "LOVF")

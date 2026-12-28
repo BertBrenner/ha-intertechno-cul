@@ -1,18 +1,81 @@
 {
   "config": {
-    "step": {"user": {"title": "Mit CUL verbinden", "description": "Raw-TCP-Verbindung zu ser2net oder einem CUN mit einem Funkmodul. Andere Clients vorher trennen.", "data": {"host": "Hostname oder IP-Adresse", "port": "TCP-Port"}}},
-    "error": {"cannot_connect": "Die CUL-Firmwareversion konnte nicht gelesen werden.", "invalid_host": "Hostname oder IP-Adresse eingeben."},
-    "abort": {"already_configured": "Dieses Gateway ist bereits eingerichtet."}
+    "step": {
+      "user": {
+        "title": "Mit CUL verbinden",
+        "description": "Raw-TCP-Verbindung zu ser2net oder einem CUN mit einem Funkmodul. Andere Clients vorher trennen.",
+        "data": {
+          "host": "Hostname oder IP-Adresse",
+          "port": "TCP-Port"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Die CUL-Firmwareversion konnte nicht gelesen werden.",
+      "invalid_host": "Hostname oder IP-Adresse eingeben."
+    },
+    "abort": {
+      "already_configured": "Dieses Gateway ist bereits eingerichtet."
+    }
   },
   "options": {
     "step": {
-      "init": {"title": "Intertechno-Geräte", "menu_options": {"manual": "Manuell hinzufügen", "discover": "Erkanntes Gerät übernehmen", "remove": "Gerät entfernen"}},
-      "manual": {"title": "Schalter hinzufügen", "description": "V1: zehn Tri-State-Zeichen (0, 1, F). V3: dezimale Sender-ID oder 26 Binärziffern und Kanal 0–15. Der Kanal wird bei V1 ignoriert.", "data": {"name": "Name", "protocol": "Protokoll", "address": "Adresse", "channel": "Kanal (ab 0)"}},
-      "discover": {"title": "Erkannten Schalter übernehmen", "data": {"device": "Gerät", "name": "Name"}},
-      "remove": {"title": "Schalter entfernen", "data": {"device": "Gerät"}}
+      "init": {
+        "title": "Intertechno-Geräte",
+        "menu_options": {
+          "manual": "Manuell hinzufügen",
+          "discover": "Erkanntes Gerät übernehmen",
+          "remove": "Gerät entfernen"
+        }
+      },
+      "manual": {
+        "title": "Schalter hinzufügen",
+        "description": "V1: zehn Tri-State-Zeichen (0, 1, F). V3: dezimale Sender-ID oder 26 Binärziffern und Kanal 0–15. Der Kanal wird bei V1 ignoriert.",
+        "data": {
+          "name": "Name",
+          "protocol": "Protokoll",
+          "address": "Adresse",
+          "channel": "Kanal (ab 0)"
+        }
+      },
+      "discover": {
+        "title": "Erkannten Schalter übernehmen",
+        "data": {
+          "device": "Gerät",
+          "name": "Name"
+        }
+      },
+      "remove": {
+        "title": "Schalter entfernen",
+        "data": {
+          "device": "Gerät"
+        }
+      }
     },
-    "error": {"invalid_device": "Ungültiger Name, Adresse oder Kanal.", "already_added": "Dieses Gerät ist bereits eingerichtet."},
-    "abort": {"no_devices": "Keine neuen Schalter erkannt. Betätige eine Fernbedienung und öffne die Optionen erneut.", "no_configured_devices": "Keine Schalter eingerichtet.", "invalid_device": "Ungültiges Gerät."}
+    "error": {
+      "invalid_device": "Ungültiger Name, Adresse oder Kanal.",
+      "already_added": "Dieses Gerät ist bereits eingerichtet."
+    },
+    "abort": {
+      "no_devices": "Keine neuen Schalter erkannt. Betätige eine Fernbedienung und öffne die Optionen erneut.",
+      "no_configured_devices": "Keine Schalter eingerichtet.",
+      "invalid_device": "Ungültiges Gerät."
+    }
   },
-  "entity": {"sensor": {"firmware": {"name": "Firmware"}, "received": {"name": "Empfangene Schalttelegramme"}, "discovered": {"name": "Erkannte Geräte"}}}
+  "entity": {
+    "sensor": {
+      "firmware": {
+        "name": "Firmware"
+      },
+      "received": {
+        "name": "Empfangene Schalttelegramme"
+      },
+      "discovered": {
+        "name": "Erkannte Geräte"
+      },
+      "last_transmission": {
+        "name": "Letzte Übertragung"
+      }
+    }
+  }
 }
