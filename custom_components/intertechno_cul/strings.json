@@ -26,7 +26,8 @@
           "manual": "Add manually",
           "discover": "Adopt detected device",
           "remove": "Remove device",
-          "sync": "Periodic synchronization"
+          "sync": "Periodic synchronization",
+          "rx_diagnostics": "Receive diagnostics"
         }
       },
       "manual": {
@@ -58,6 +59,13 @@
         "data": {
           "sync_mode": "States to synchronize",
           "sync_interval": "Interval in seconds (60–86400)"
+        }
+      },
+      "rx_diagnostics": {
+        "title": "Receive diagnostics",
+        "description": "Logs unhandled CUL lines at INFO level. Metadata contains only type, length and count. Enable raw data only for controlled tests with your own or authorized transmitters. Radio configuration is unchanged.",
+        "data": {
+          "rx_diagnostics": "Diagnostics mode"
         }
       }
     },
@@ -94,6 +102,13 @@
         "both": "On and off",
         "off": "Off only",
         "on": "On only"
+      }
+    },
+    "rx_diagnostics": {
+      "options": {
+        "disabled": "Disabled",
+        "metadata": "Metadata (type, length, count)",
+        "raw": "Raw data (controlled tests only)"
       }
     }
   }

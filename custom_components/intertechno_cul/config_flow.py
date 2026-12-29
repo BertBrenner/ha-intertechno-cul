@@ -8,8 +8,9 @@ from homeassistant.helpers.selector import SelectSelector, SelectSelectorConfig,
 
 from .client import probe
 from .const import (
-    CONF_DEVICES, CONF_SYNC_INTERVAL, CONF_SYNC_MODE, DEFAULT_PORT,
-    DEFAULT_SYNC_INTERVAL, DEFAULT_SYNC_MODE, DOMAIN, SYNC_MODES,
+    CONF_DEVICES, CONF_RX_DIAGNOSTICS, CONF_SYNC_INTERVAL, CONF_SYNC_MODE, DEFAULT_PORT,
+    DEFAULT_RX_DIAGNOSTICS, DEFAULT_SYNC_INTERVAL, DEFAULT_SYNC_MODE, DOMAIN,
+    RX_DIAGNOSTIC_MODES, SYNC_MODES,
 )
 from .protocol import Address
 
@@ -51,7 +52,22 @@ class ConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 class DeviceOptions(config_entries.OptionsFlow):
     async def async_step_init(self, user_input=None):
-        return self.async_show_menu(step_id="init", menu_options=["manual", "discover", "remove", "sync"])
+        return self.async_show_menu(step_id="init", menu_options=["manual", "discover", "remove", "sync", "rx_diagnostics"])
+
+    async def async_step_rx_diagnostics(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title="", data={
+                **self.config_entry.options,
+                CONF_RX_DIAGNOSTICS: user_input[CONF_RX_DIAGNOSTICS],
+            })
+        return self.async_show_form(
+            step_id="rx_diagnostics",
+            data_schema=vol.Schema({
+                vol.Required(CONF_RX_DIAGNOSTICS, default=self.config_entry.options.get(
+                    CONF_RX_DIAGNOSTICS, DEFAULT_RX_DIAGNOSTICS)): SelectSelector(SelectSelectorConfig(
+                        options=list(RX_DIAGNOSTIC_MODES), translation_key="rx_diagnostics",
+                        mode=SelectSelectorMode.DROPDOWN)),
+            }))
 
     async def async_step_sync(self, user_input=None):
         if user_input is not None:

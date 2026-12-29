@@ -5,8 +5,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryNotReady
 
 from .const import (
-    CONF_DEVICES, CONF_SYNC_INTERVAL, CONF_SYNC_MODE,
-    DEFAULT_SYNC_INTERVAL, DEFAULT_SYNC_MODE,
+    CONF_DEVICES, CONF_RX_DIAGNOSTICS, CONF_SYNC_INTERVAL, CONF_SYNC_MODE,
+    DEFAULT_RX_DIAGNOSTICS, DEFAULT_SYNC_INTERVAL, DEFAULT_SYNC_MODE,
 )
 from .hub import Hub
 
@@ -15,7 +15,8 @@ PLATFORMS = [Platform.SWITCH, Platform.SENSOR]
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry[Hub]) -> bool:
     hub = Hub(entry.data[CONF_HOST], entry.data[CONF_PORT],
-              entry.options.get(CONF_DEVICES, {}))
+              entry.options.get(CONF_DEVICES, {}),
+              rx_diagnostics=entry.options.get(CONF_RX_DIAGNOSTICS, DEFAULT_RX_DIAGNOSTICS))
     entry.runtime_data = hub
     try:
         await hub.client.start()

@@ -26,7 +26,8 @@
           "manual": "Manuell hinzufügen",
           "discover": "Erkanntes Gerät übernehmen",
           "remove": "Gerät entfernen",
-          "sync": "Zyklische Synchronisierung"
+          "sync": "Zyklische Synchronisierung",
+          "rx_diagnostics": "Empfangsdiagnose"
         }
       },
       "manual": {
@@ -58,6 +59,13 @@
         "data": {
           "sync_mode": "Zu synchronisierende Zustände",
           "sync_interval": "Intervall in Sekunden (60–86400)"
+        }
+      },
+      "rx_diagnostics": {
+        "title": "Empfangsdiagnose",
+        "description": "Protokolliert nicht ausgewertete CUL-Zeilen auf INFO-Ebene. Metadaten enthalten nur Typ, Länge und Anzahl. Rohdaten nur bei kontrollierten Tests mit eigenen oder freigegebenen Sendern aktivieren. Keine Änderung der Funkkonfiguration.",
+        "data": {
+          "rx_diagnostics": "Diagnosemodus"
         }
       }
     },
@@ -94,6 +102,13 @@
         "both": "EIN und AUS",
         "off": "Nur AUS",
         "on": "Nur EIN"
+      }
+    },
+    "rx_diagnostics": {
+      "options": {
+        "disabled": "Deaktiviert",
+        "metadata": "Metadaten (Typ, Länge, Anzahl)",
+        "raw": "Rohdaten (nur kontrollierte Tests)"
       }
     }
   }

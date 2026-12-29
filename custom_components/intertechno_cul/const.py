@@ -6,3 +6,6 @@ CONF_SYNC_INTERVAL = "sync_interval"
 DEFAULT_SYNC_MODE = "disabled"
 DEFAULT_SYNC_INTERVAL = 300
 SYNC_MODES = ("disabled", "both", "off", "on")
+CONF_RX_DIAGNOSTICS = "rx_diagnostics"
+DEFAULT_RX_DIAGNOSTICS = "disabled"
+RX_DIAGNOSTIC_MODES = ("disabled", "metadata", "raw")

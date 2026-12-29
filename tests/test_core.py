@@ -13,6 +13,7 @@ sys.modules[package.__name__] = package
 from intertechno_test.protocol import Address, parse_frame
 from intertechno_test.client import CulClient, probe
 from intertechno_test.hub import Hub
+from intertechno_test.rx_diagnostics import ReceiveDiagnostics
 
 
 def v3_wire(address, on, channel=0, group=0, rssi="17"):
@@ -251,6 +252,22 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
             await self.client.send(target, True)
 
 
+    async def test_diagnostics_do_not_consume_switches_or_tx_echo(self):
+        self.client.rx_diagnostics.mode = "metadata"
+        await self.client.start()
+        await self.wait_until(lambda: bool(self.frames))
+        target = self.frames[0].address
+        with self.assertLogs("intertechno_test.rx_diagnostics", level="INFO") as logs:
+            self.connections[-1].write(b"s1234ABCD\r\n")
+            await self.connections[-1].drain()
+            await self.wait_until(lambda: self.client.rx_diagnostics.total == 1)
+            await self.client.send(target, False)
+        self.assertEqual(self.client.last_tx_result, "echo_received")
+        self.assertEqual(self.client.rx_diagnostics.counts, {"s": 1})
+        self.assertEqual(len(logs.output), 1)
+        self.assertEqual(len(self.frames), 1)
+        self.assertEqual(self.commands, ["V", "X21", target.command(False)])
+
     async def test_send_timeout_does_not_confirm(self):
         self.echo = False
         await self.client.start()
@@ -269,3 +286,38 @@ class TcpTest(unittest.IsolatedAsyncioTestCase):
             await self.client.send(self.frames[0].address, True)
         self.assertEqual(self.client.last_tx_result, "error")
         self.assertEqual(self.client.last_tx_response, "LOVF")
+
+class ReceiveDiagnosticsTest(unittest.TestCase):
+    def test_disabled_and_metadata_no_payload(self):
+        diagnostic = ReceiveDiagnostics()
+        diagnostic.record("s1234ABCD")
+        self.assertEqual(diagnostic.total, 0)
+        diagnostic.mode = "metadata"
+        with self.assertLogs("intertechno_test.rx_diagnostics", level="INFO") as logs:
+            diagnostic.record("s1234ABCD")
+            diagnostic.record("s9876ABCD")
+            diagnostic.record("V 1.67 CUL433")
+            diagnostic.record("LOVF")
+            diagnostic.record("is000000000FFF")
+            diagnostic.record("X21")
+        self.assertEqual(diagnostic.counts, {"s": 2})
+        self.assertEqual(len(logs.output), 2)
+        self.assertNotIn("1234ABCD", str(logs.output))
+        self.assertNotIn("9876ABCD", str(logs.output))
+
+    def test_raw_controlled_test_only_wire_forms(self):
+        diagnostic = ReceiveDiagnostics("raw")
+        with self.assertLogs("intertechno_test.rx_diagnostics", level="INFO") as logs:
+            diagnostic.record("s1234ABCD")
+            diagnostic.record("console text")
+        self.assertIn("raw=s1234ABCD", logs.output[0])
+        self.assertNotIn("console text", str(logs.output))
+
+    def test_rate_limit_still_counts(self):
+        diagnostic = ReceiveDiagnostics("metadata")
+        with self.assertLogs("intertechno_test.rx_diagnostics", level="INFO") as logs:
+            for _ in range(100):
+                diagnostic.record("s1234ABCD")
+        self.assertEqual(len(logs.output), 60)
+        self.assertEqual(diagnostic.total, 100)
+        self.assertEqual(diagnostic._suppressed, 40)

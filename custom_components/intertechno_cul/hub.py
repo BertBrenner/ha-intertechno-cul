@@ -10,13 +10,15 @@ _LOGGER = logging.getLogger(__name__)
 
 
 class Hub:
-    def __init__(self, host: str, port: int, devices: dict[str, str]):
+    def __init__(self, host: str, port: int, devices: dict[str, str],
+                 *, rx_diagnostics: str = "disabled"):
         self.devices = dict(devices)
         self.discovered: OrderedDict[str, Frame] = OrderedDict()
         self.states: dict[str, bool] = {}
         self.rssi: dict[str, float] = {}
         self.listeners: set[Callable[[], None]] = set()
-        self.client = CulClient(host, port, self.receive, self.notify)
+        self.client = CulClient(host, port, self.receive, self.notify,
+                                rx_diagnostics=rx_diagnostics)
         self.received = 0
         self._send_lock = asyncio.Lock()
         self._sync_task: asyncio.Task | None = None

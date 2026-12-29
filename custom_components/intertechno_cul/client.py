@@ -5,6 +5,7 @@ import logging
 import socket
 
 from .protocol import Address, Frame, parse_frame
+from .rx_diagnostics import ReceiveDiagnostics
 
 _LOGGER = logging.getLogger(__name__)
 TX_TIMEOUT = 5
@@ -38,9 +39,11 @@ class CulClient:
     """Own one TCP stream; reconnect without automatically replaying commands."""
 
     def __init__(self, host: str, port: int,
-                 on_frame: Callable[[Frame], None], on_status: Callable[[], None]):
+                 on_frame: Callable[[Frame], None], on_status: Callable[[], None],
+                 *, rx_diagnostics: str = "disabled"):
         self.host, self.port = host, port
         self.on_frame, self.on_status = on_frame, on_status
+        self.rx_diagnostics = ReceiveDiagnostics(rx_diagnostics)
         self.firmware: str | None = None
         self.connected = False
         self._writer: asyncio.StreamWriter | None = None
@@ -121,6 +124,8 @@ class CulClient:
                         frame = parse_frame(value)
                         if frame is not None:
                             self.on_frame(frame)
+                        else:
+                            self.rx_diagnostics.record(value)
                     raise ConnectionError("CUL disconnected")
                 except (OSError, TimeoutError, ValueError) as err:
                     _LOGGER.debug("CUL connection interrupted: %s", err)
